@@ -1,0 +1,13 @@
+{
+  "name": "sunsight",
+  "version": "1.0.0",
+  "description": "The digital solar pathfinder — trace your site's horizon and see how much sun a roof, panel, or garden gets every month. Free, in-browser, nothing uploaded.",
+  "type": "module",
+  "scripts": {
+    "test": "node test/run.mjs",
+    "build": "node build.mjs"
+  },
+  "keywords": ["solar", "sun-path", "shading", "solar-access", "off-grid", "peak-sun-hours", "pathfinder", "pv"],
+  "license": "MIT",
+  "homepage": "https://android-tipster.github.io/sunsight/"
+}

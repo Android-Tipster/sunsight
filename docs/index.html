@@ -1,0 +1,1601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SunSight — solar access &amp; shading analyzer</title>
+<meta name="description" content="Trace your site's horizon and see exactly how much sun a roof, panel, or garden bed gets every month. A free, in-browser digital solar pathfinder. Nothing uploaded.">
+<style>:root {
+  --bg: #0c1322;
+  --panel: #131c2e;
+  --panel2: #18233a;
+  --line: #25324d;
+  --ink: #e8eef9;
+  --muted: #93a2bf;
+  --sun: #ffd34d;
+  --sun2: #ff9e3d;
+  --sky: #2a7de1;
+  --good: #36d399;
+  --warn: #f5a524;
+  --bad: #f87171;
+  --shade: #0a1020;
+  --accent: #ffb02e;
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  background: radial-gradient(1200px 600px at 70% -10%, #1a2742 0%, var(--bg) 55%);
+  color: var(--ink);
+  font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--accent); }
+header {
+  display: flex; align-items: center; gap: 14px;
+  padding: 16px 22px; border-bottom: 1px solid var(--line);
+}
+.brand { display: flex; align-items: center; gap: 11px; }
+.logo {
+  width: 34px; height: 34px; border-radius: 9px;
+  background: radial-gradient(circle at 50% 45%, var(--sun) 0%, var(--sun2) 55%, #b85c12 100%);
+  box-shadow: 0 0 0 3px rgba(255,178,46,.16), 0 6px 18px rgba(255,160,46,.25);
+  position: relative; flex: none;
+}
+.logo::after {
+  content: ""; position: absolute; inset: -7px; border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0 18deg, rgba(255,200,90,.5) 19deg 21deg, transparent 22deg 100%);
+  -webkit-mask: radial-gradient(circle, transparent 60%, #000 61%);
+          mask: radial-gradient(circle, transparent 60%, #000 61%);
+}
+h1 { font-size: 19px; margin: 0; letter-spacing: .2px; }
+.tag { color: var(--muted); font-size: 12.5px; margin-top: 1px; }
+.spacer { flex: 1; }
+.badge {
+  font-size: 12px; padding: 5px 11px; border-radius: 999px;
+  border: 1px solid var(--line); color: var(--muted); cursor: pointer;
+  background: var(--panel); white-space: nowrap;
+}
+.badge.pro { color: #08210f; background: linear-gradient(180deg, var(--good), #1aa877); border: none; font-weight: 700; }
+
+.wrap {
+  display: grid;
+  grid-template-columns: 268px minmax(0,1fr) 296px;
+  gap: 16px; padding: 16px 22px 40px;
+  align-items: start;
+}
+@media (max-width: 1100px) { .wrap { grid-template-columns: 1fr; } }
+
+.card {
+  background: var(--panel); border: 1px solid var(--line);
+  border-radius: 14px; padding: 15px 16px;
+}
+.card h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin: 0 0 12px; }
+.card + .card { margin-top: 14px; }
+
+label { display: block; font-size: 12.5px; color: var(--muted); margin: 11px 0 4px; }
+input[type=number], input[type=text], select {
+  width: 100%; background: var(--panel2); border: 1px solid var(--line);
+  color: var(--ink); border-radius: 8px; padding: 8px 9px; font-size: 14px;
+}
+input[type=range] { width: 100%; accent-color: var(--accent); }
+.row { display: flex; gap: 8px; }
+.row > * { flex: 1; }
+.rangewrap { display: flex; align-items: center; gap: 8px; }
+.rangewrap output { width: 46px; text-align: right; color: var(--ink); font-variant-numeric: tabular-nums; font-size: 13px; }
+
+button.act {
+  width: 100%; margin-top: 10px; padding: 9px 12px; border-radius: 9px;
+  border: 1px solid var(--line); background: var(--panel2); color: var(--ink);
+  cursor: pointer; font-size: 13.5px;
+}
+button.act:hover { border-color: var(--accent); }
+button.act.primary { background: linear-gradient(180deg, var(--sun), var(--sun2)); color: #2a1500; border: none; font-weight: 700; }
+.preset-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.chip {
+  font-size: 12px; padding: 5px 9px; border-radius: 7px; cursor: pointer;
+  background: var(--panel2); border: 1px solid var(--line); color: var(--muted);
+}
+.chip:hover { border-color: var(--accent); color: var(--ink); }
+
+.chartcard { padding: 12px 12px 8px; }
+.charthead { display: flex; align-items: baseline; gap: 10px; margin: 2px 4px 6px; }
+.charthead .hint { color: var(--muted); font-size: 12px; }
+svg.sunchart { width: 100%; height: auto; display: block; touch-action: none; cursor: crosshair; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; margin: 8px 6px 2px; font-size: 12px; color: var(--muted); }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 5px; }
+
+.gauge { display: flex; align-items: center; gap: 14px; }
+.gauge svg { flex: none; }
+.gauge .big { font-size: 30px; font-weight: 800; line-height: 1; }
+.gauge .sub { color: var(--muted); font-size: 12.5px; margin-top: 3px; }
+.stat { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px dashed var(--line); font-size: 13.5px; }
+.stat:last-child { border-bottom: none; }
+.stat b { font-variant-numeric: tabular-nums; }
+
+.months { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; align-items: end; height: 84px; margin-top: 4px; }
+.months .mb { background: var(--panel2); border-radius: 3px 3px 0 0; position: relative; }
+.months .mb span { position: absolute; bottom: -16px; left: 0; right: 0; text-align: center; font-size: 9px; color: var(--muted); }
+.locked { position: relative; }
+.lockmsg {
+  margin-top: 10px; font-size: 12.5px; color: var(--muted);
+  background: var(--panel2); border: 1px dashed var(--line); border-radius: 9px; padding: 10px 12px;
+}
+.mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 12px; white-space: pre; overflow: auto; }
+.note { color: var(--muted); font-size: 11.5px; margin-top: 10px; line-height: 1.45; }
+footer { color: var(--muted); font-size: 12px; text-align: center; padding: 8px 0 30px; }
+
+/* modal */
+.modal-bg { position: fixed; inset: 0; background: rgba(4,8,16,.72); display: none; align-items: center; justify-content: center; z-index: 50; padding: 20px; }
+.modal-bg.show { display: flex; }
+.modal { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; max-width: 440px; width: 100%; padding: 22px 22px 20px; }
+.modal h3 { margin: 0 0 6px; font-size: 18px; }
+.modal p { color: var(--muted); font-size: 13.5px; }
+.modal ul { color: var(--ink); font-size: 13.5px; padding-left: 18px; }
+.modal .err { color: var(--bad); font-size: 12.5px; min-height: 16px; margin-top: 4px; }
+.x { cursor: pointer; color: var(--muted); float: right; font-size: 18px; line-height: 1; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="logo"></div>
+    <div>
+      <h1>SunSight</h1>
+      <div class="tag">Solar access &amp; shading analyzer — the digital sun pathfinder</div>
+    </div>
+  </div>
+  <div class="spacer"></div>
+  <div id="proBadge" class="badge">Free version · Unlock Pro</div>
+</header>
+
+<div class="wrap">
+  <!-- LEFT: controls -->
+  <div>
+    <div class="card">
+      <h2>Site location</h2>
+      <label>Saved places</label>
+      <select id="preset"></select>
+      <div class="row">
+        <div><label>Latitude</label><input id="lat" type="number" step="0.001" value="39.74"></div>
+        <div><label>Longitude</label><input id="lon" type="number" step="0.001" value="-104.99"></div>
+      </div>
+      <label>UTC offset (hours)</label>
+      <input id="tz" type="number" step="0.5" value="-7">
+      <button class="act" id="geoBtn">Use my location</button>
+    </div>
+
+    <div class="card">
+      <h2>Collector surface</h2>
+      <label>Tilt from horizontal</label>
+      <div class="rangewrap"><input id="tilt" type="range" min="0" max="90" value="0"><output id="tiltO">0°</output></div>
+      <label>Facing direction</label>
+      <select id="surfAz">
+        <option value="180">South (180°)</option>
+        <option value="135">South-East (135°)</option>
+        <option value="225">South-West (225°)</option>
+        <option value="90">East (90°)</option>
+        <option value="270">West (270°)</option>
+        <option value="0">North (0°)</option>
+      </select>
+      <div class="note">Tilt 0° = flat (a roof-mounted RV panel or a ground bed). Tilt to your panel angle to size a fixed array.</div>
+    </div>
+
+    <div class="card locked" id="sizingCard">
+      <h2>Off-grid sizing <span id="sizeLock" style="color:var(--warn)">· Pro</span></h2>
+      <label>Daily energy need (Wh/day)</label>
+      <input id="dailyWh" type="number" step="50" value="1500">
+      <label>System derate (battery/wiring/controller losses)</label>
+      <div class="rangewrap"><input id="derate" type="range" min="50" max="95" value="75"><output id="derateO">75%</output></div>
+      <div id="sizingOut" class="lockmsg">Unlock Pro to size the array against your shaded, worst-month sun hours.</div>
+    </div>
+  </div>
+
+  <!-- CENTER: sun chart -->
+  <div>
+    <div class="card chartcard">
+      <div class="charthead">
+        <strong>Sun-path chart</strong>
+        <span class="hint">Click the chart to drop a horizon point. Drag to move it, double-click to delete. Build your skyline of trees, buildings and hills.</span>
+      </div>
+      <svg id="chart" class="sunchart" viewBox="0 0 720 460" preserveAspectRatio="xMidYMid meet"></svg>
+      <div class="legend">
+        <span><i style="background:var(--sun)"></i>Sun in the open</span>
+        <span><i style="background:var(--bad)"></i>Sun behind your obstruction</span>
+        <span><i style="background:#33415e"></i>Obstruction mass</span>
+        <span><i style="background:var(--sky);opacity:.7"></i>Solstice / equinox paths</span>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Quick obstructions</h2>
+      <div class="preset-row" id="obstaclePresets"></div>
+      <div class="row" style="margin-top:10px">
+        <button class="act" id="clearBtn">Clear horizon</button>
+        <button class="act" id="exampleBtn">Load example site</button>
+      </div>
+      <div class="note" id="ptCount"></div>
+    </div>
+  </div>
+
+  <!-- RIGHT: results -->
+  <div>
+    <div class="card">
+      <h2>Annual solar access</h2>
+      <div class="gauge">
+        <svg id="ring" width="92" height="92" viewBox="0 0 92 92"></svg>
+        <div>
+          <div class="big" id="accessBig">—</div>
+          <div class="sub" id="accessSub">of the open-sky resource reaches this surface</div>
+        </div>
+      </div>
+      <div style="margin-top:12px">
+        <div class="stat"><span>Clear-sky resource</span><b id="pshClear">—</b></div>
+        <div class="stat"><span>After your shading</span><b id="pshActual">—</b></div>
+        <div class="stat"><span>Best month</span><b id="bestMo">—</b></div>
+        <div class="stat"><span>Worst month</span><b id="worstMo">—</b></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Monthly access</h2>
+      <div class="months" id="monthBars"></div>
+      <div class="note">Bar height = % of clear-sky sun retained that month. Off-grid loads are limited by the worst usable month, not the average.</div>
+    </div>
+
+    <div class="card locked">
+      <h2>Site report <span id="reportLock" style="color:var(--warn)">· Pro</span></h2>
+      <div id="reportArea">
+        <div class="lockmsg">Unlock Pro to export a full month-by-month assessment (.txt) you can drop into a build log or hand a client, plus save/reopen sites.</div>
+      </div>
+    </div>
+    <div class="note">SunSight runs entirely in your browser. Your location and obstructions never leave this device.</div>
+  </div>
+</div>
+
+<footer>SunSight · clear-sky geometric solar-access model · <span id="buyFooter"></span></footer>
+
+<!-- Pro modal -->
+<div class="modal-bg" id="modal">
+  <div class="modal">
+    <span class="x" id="modalX">×</span>
+    <h3>SunSight Pro</h3>
+    <p>One-time <b>$19</b>, no account, no subscription. The key validates offline and unlocks:</p>
+    <ul>
+      <li>Off-grid array sizing against your shaded worst-month sun hours</li>
+      <li>Full month-by-month peak-sun-hour table + report export</li>
+      <li>Unlimited horizon points (free caps at 8)</li>
+      <li>Save &amp; reopen sites</li>
+    </ul>
+    <label>Enter your Pro key</label>
+    <input id="keyInput" type="text" placeholder="SUNSIGHT-XXXX-XXXX-XXXX">
+    <div class="err" id="keyErr"></div>
+    <button class="act primary" id="unlockBtn">Unlock</button>
+    <p style="margin-top:12px"><a id="buyLink" href="#" target="_blank" rel="noopener">Get a Pro key →</a></p>
+  </div>
+</div>
+
+<script>(function(){
+var __mods = {}, __cache = {};
+function __define(name, fn){ __mods[name] = fn; }
+function __require(path){
+  var name = String(path).replace(/^\.\//,'').replace(/\.js$/,'');
+  if (__cache[name]) return __cache[name].exports;
+  var module = { exports: {} };
+  __cache[name] = module;
+  __mods[name](module);
+  return module.exports;
+}
+__define("solar", function(module){
+// solar.js — solar position from the NOAA Solar Calculator algorithm (Meeus,
+// Astronomical Algorithms). Pure, zero-dependency ES module shared between the
+// Node test suite and the browser. Accuracy is ~0.01 deg for dates within a few
+// centuries of J2000, which is far finer than the horizon resolution any site
+// survey provides, so the shading geometry built on top of this is exact for
+// practical purposes.
+//
+// Angle convention used throughout the app:
+//   elevation (altitude): degrees above the true horizon, negative below.
+//   azimuth: degrees clockwise from true north. N=0, E=90, S=180, W=270.
+
+const DEG = Math.PI / 180;
+const RAD = 180 / Math.PI;
+
+const sin = (d) => Math.sin(d * DEG);
+const cos = (d) => Math.cos(d * DEG);
+const tan = (d) => Math.tan(d * DEG);
+const asin = (x) => Math.asin(x) * RAD;
+const acos = (x) => Math.acos(x) * RAD;
+const mod360 = (d) => ((d % 360) + 360) % 360;
+
+// ---- Julian date helpers -------------------------------------------------
+
+// Julian Day for a UTC calendar moment. Uses the standard Fliegel-Van Flandern
+// style civil-calendar conversion (Gregorian).
+function julianDay(year, month, day, hourUTC = 0, minute = 0, second = 0) {
+  if (month <= 2) {
+    year -= 1;
+    month += 12;
+  }
+  const A = Math.floor(year / 100);
+  const B = 2 - A + Math.floor(A / 4);
+  const dayFrac = (hourUTC + minute / 60 + second / 3600) / 24;
+  return (
+    Math.floor(365.25 * (year + 4716)) +
+    Math.floor(30.6001 * (month + 1)) +
+    day +
+    dayFrac +
+    B -
+    1524.5
+  );
+}
+
+// Convert a JS Date (interpreted in UTC) to Julian Day.
+function julianDayFromDate(date) {
+  return julianDay(
+    date.getUTCFullYear(),
+    date.getUTCMonth() + 1,
+    date.getUTCDate(),
+    date.getUTCHours(),
+    date.getUTCMinutes(),
+    date.getUTCSeconds()
+  );
+}
+
+function julianCentury(jd) {
+  return (jd - 2451545.0) / 36525.0;
+}
+
+// ---- Core sun ephemeris (functions of Julian century T) ------------------
+
+function geomMeanLongSun(T) {
+  return mod360(280.46646 + T * (36000.76983 + T * 0.0003032));
+}
+
+function geomMeanAnomalySun(T) {
+  return 357.52911 + T * (35999.05029 - 0.0001537 * T);
+}
+
+function eccentricityEarthOrbit(T) {
+  return 0.016708634 - T * (0.000042037 + 0.0000001267 * T);
+}
+
+function sunEqOfCenter(T) {
+  const M = geomMeanAnomalySun(T);
+  return (
+    sin(M) * (1.914602 - T * (0.004817 + 0.000014 * T)) +
+    sin(2 * M) * (0.019993 - 0.000101 * T) +
+    sin(3 * M) * 0.000289
+  );
+}
+
+function sunTrueLong(T) {
+  return geomMeanLongSun(T) + sunEqOfCenter(T);
+}
+
+function sunApparentLong(T) {
+  return sunTrueLong(T) - 0.00569 - 0.00478 * sin(125.04 - 1934.136 * T);
+}
+
+function meanObliquityOfEcliptic(T) {
+  const seconds = 21.448 - T * (46.815 + T * (0.00059 - T * 0.001813));
+  return 23.0 + (26.0 + seconds / 60.0) / 60.0;
+}
+
+function obliquityCorrection(T) {
+  return meanObliquityOfEcliptic(T) + 0.00256 * cos(125.04 - 1934.136 * T);
+}
+
+// Solar declination in degrees.
+function sunDeclination(T) {
+  const e = obliquityCorrection(T);
+  const lambda = sunApparentLong(T);
+  return asin(sin(e) * sin(lambda));
+}
+
+// Equation of time in minutes (apparent minus mean solar time).
+function equationOfTime(T) {
+  const e = obliquityCorrection(T);
+  const L0 = geomMeanLongSun(T);
+  const M = geomMeanAnomalySun(T);
+  const ecc = eccentricityEarthOrbit(T);
+  let y = tan(e / 2);
+  y *= y;
+  const Etime =
+    y * sin(2 * L0) -
+    2 * ecc * sin(M) +
+    4 * ecc * y * sin(M) * cos(2 * L0) -
+    0.5 * y * y * sin(4 * L0) -
+    1.25 * ecc * ecc * sin(2 * M);
+  return RAD * Etime * 4; // radians -> degrees -> minutes (4 min per degree)
+}
+
+// ---- Topocentric position ------------------------------------------------
+
+// Given a JD, observer latitude/longitude (deg, east positive) and the local
+// clock offset (timezone hours, east positive) plus minutes-past-local-midnight,
+// returns { elevation, azimuth, declination, hourAngle, eqTime }.
+//
+// `minutesLocal` is minutes since local civil midnight (0..1440). The JD passed
+// in only needs to identify the calendar day at 0h UTC; the time-of-day is taken
+// from minutesLocal so callers can sweep a day cheaply without rebuilding JDs.
+function sunPosition(jd0hUTC, latitude, longitude, tzHours, minutesLocal, refract = true) {
+  // Julian century at the instant in question (use mean over the day; the
+  // ephemeris terms vary negligibly within a day at our precision).
+  const jd = jd0hUTC + (minutesLocal - tzHours * 60) / 1440;
+  const T = julianCentury(jd);
+
+  const decl = sunDeclination(T);
+  const eqTime = equationOfTime(T);
+
+  // True solar time (minutes). longitude east positive; tz east positive.
+  const trueSolarTime = mod360r(minutesLocal + eqTime + 4 * longitude - 60 * tzHours, 1440);
+  let hourAngle = trueSolarTime / 4 - 180; // degrees; 0 at solar noon
+  if (hourAngle < -180) hourAngle += 360;
+
+  const cosZenith =
+    sin(latitude) * sin(decl) + cos(latitude) * cos(decl) * cos(hourAngle);
+  const zenith = acos(Math.min(1, Math.max(-1, cosZenith)));
+  let elevation = 90 - zenith;
+
+  // Atmospheric refraction (Saemundsson / NOAA approximation), only meaningful
+  // near the horizon. Optional so the test suite can check geometric angles.
+  if (refract) elevation += refractionCorrection(elevation);
+
+  // Azimuth, clockwise from north.
+  let azimuth;
+  const denom = cos(latitude) * sin(zenith);
+  if (Math.abs(denom) > 1e-9) {
+    let az = acos(
+      Math.min(1, Math.max(-1, (sin(latitude) * cos(zenith) - sin(decl)) / denom))
+    );
+    azimuth = hourAngle > 0 ? mod360(az + 180) : mod360(540 - az);
+  } else {
+    azimuth = latitude > 0 ? 180 : 0; // sun directly overhead/under: degenerate
+  }
+
+  return { elevation, azimuth, declination: decl, hourAngle, eqTime };
+}
+
+function mod360r(v, m) {
+  return ((v % m) + m) % m;
+}
+
+// Atmospheric refraction in degrees added to a geometric elevation `el` (deg).
+function refractionCorrection(el) {
+  if (el > 85) return 0;
+  const te = tan(el);
+  let corr;
+  if (el > 5) {
+    corr = 58.1 / te - 0.07 / te ** 3 + 0.000086 / te ** 5;
+  } else if (el > -0.575) {
+    corr = 1735 + el * (-518.2 + el * (103.4 + el * (-12.79 + el * 0.711)));
+  } else {
+    corr = -20.774 / te;
+  }
+  return corr / 3600; // arc-seconds -> degrees
+}
+
+// ---- Day events ----------------------------------------------------------
+
+// Hour angle (deg) of sunrise/sunset for a given declination + latitude, using
+// the standard -0.833 deg geometric+refraction sunrise altitude. Returns null
+// for polar day/night (sun never crosses the horizon that day).
+function sunriseHourAngle(latitude, declination, horizonAltitude = -0.833) {
+  const cosH =
+    (sin(horizonAltitude) - sin(latitude) * sin(declination)) /
+    (cos(latitude) * cos(declination));
+  if (cosH > 1) return null; // sun never rises
+  if (cosH < -1) return null; // sun never sets (signal with separate flag)
+  return acos(cosH);
+}
+
+// Daylight length in hours for a day (declination) at a latitude.
+function dayLengthHours(latitude, declination) {
+  const H = sunriseHourAngle(latitude, declination);
+  if (H === null) {
+    // polar: decide day or night
+    const cosH =
+      (sin(-0.833) - sin(latitude) * sin(declination)) /
+      (cos(latitude) * cos(declination));
+    return cosH < -1 ? 24 : 0;
+  }
+  return (2 * H) / 15; // degrees of half-day -> hours (15 deg per hour, x2)
+}
+
+// Convenience: Julian century for the noon of a given calendar day (used by the
+// access engine to get one declination/eqTime per representative day).
+function centuryForDay(year, month, day) {
+  return julianCentury(julianDay(year, month, day, 12));
+}
+
+module.exports.DEG = DEG;
+module.exports.RAD = RAD;
+module.exports.julianDay = julianDay;
+module.exports.julianDayFromDate = julianDayFromDate;
+module.exports.julianCentury = julianCentury;
+module.exports.geomMeanLongSun = geomMeanLongSun;
+module.exports.geomMeanAnomalySun = geomMeanAnomalySun;
+module.exports.eccentricityEarthOrbit = eccentricityEarthOrbit;
+module.exports.sunEqOfCenter = sunEqOfCenter;
+module.exports.sunTrueLong = sunTrueLong;
+module.exports.sunApparentLong = sunApparentLong;
+module.exports.meanObliquityOfEcliptic = meanObliquityOfEcliptic;
+module.exports.obliquityCorrection = obliquityCorrection;
+module.exports.sunDeclination = sunDeclination;
+module.exports.equationOfTime = equationOfTime;
+module.exports.sunPosition = sunPosition;
+module.exports.refractionCorrection = refractionCorrection;
+module.exports.sunriseHourAngle = sunriseHourAngle;
+module.exports.dayLengthHours = dayLengthHours;
+module.exports.centuryForDay = centuryForDay;
+
+});
+__define("sunchart", function(module){
+// sunchart.js — geometry for the cartesian sun-path diagram.
+//
+// Produces, in {az, el} coordinates (azimuth clockwise from north, elevation
+// degrees), the day-arc polylines (one per representative day) and the
+// solar-hour lines that cross them. The app maps {az, el} to SVG pixels. The
+// chart is the readable, click-on-it surface where a user traces their horizon.
+
+const { DEG, centuryForDay, sunDeclination } = __require('solar');
+
+const sin = (d) => Math.sin(d * DEG);
+const cos = (d) => Math.cos(d * DEG);
+const RADd = 180 / Math.PI;
+
+// Geometric sun position from declination + hour angle (solar time), latitude.
+// Hour angle H deg: 0 = solar noon, negative = morning, positive = afternoon.
+function posFromHourAngle(latitude, declination, H) {
+  const cosZ = sin(latitude) * sin(declination) + cos(latitude) * cos(declination) * cos(H);
+  const z = Math.acos(Math.min(1, Math.max(-1, cosZ))) * RADd;
+  const elevation = 90 - z;
+  let azimuth;
+  const denom = cos(latitude) * sin(z);
+  if (Math.abs(denom) > 1e-9) {
+    const a = Math.acos(Math.min(1, Math.max(-1, (sin(latitude) * cos(z) - sin(declination)) / denom))) * RADd;
+    azimuth = H > 0 ? (a + 180) % 360 : (540 - a) % 360;
+  } else {
+    azimuth = latitude > 0 ? 180 : 0;
+  }
+  return { az: azimuth, el: elevation };
+}
+
+// Representative day declinations. The 21st of each month, labelled, with
+// solstices/equinoxes flagged for emphasis in the renderer.
+const CHART_DAYS = [
+  { m: 6, d: 21, label: 'Jun 21', key: true }, // summer solstice (N)
+  { m: 5, d: 21, label: 'May/Jul' },
+  { m: 4, d: 20, label: 'Apr/Aug' },
+  { m: 3, d: 20, label: 'Mar/Sep (equinox)', key: true },
+  { m: 2, d: 20, label: 'Feb/Oct' },
+  { m: 1, d: 21, label: 'Jan/Nov' },
+  { m: 12, d: 21, label: 'Dec 21', key: true }, // winter solstice (N)
+];
+
+// Build the day-arc polylines. Each arc is sampled across daylight (elevation>0)
+// in fine hour-angle steps. Returns [{ label, key, points:[{az,el}...] }].
+function dayArcs(latitude, stepDeg = 1) {
+  const arcs = [];
+  for (const cd of CHART_DAYS) {
+    const decl = sunDeclination(centuryForDay(2025, cd.m, cd.d));
+    const points = [];
+    for (let H = -180; H <= 180; H += stepDeg) {
+      const p = posFromHourAngle(latitude, decl, H);
+      if (p.el >= 0) points.push(p);
+    }
+    if (points.length) arcs.push({ label: cd.label, key: !!cd.key, decl, points });
+  }
+  return arcs;
+}
+
+// Build solar-hour lines. For each whole solar hour, connect the sun position
+// across the full declination range (-23.44..+23.44). Returns
+// [{ hour, points:[{az,el}...] }] for hours where any point is above horizon.
+function hourLines(latitude) {
+  const lines = [];
+  for (let hour = 4; hour <= 20; hour++) {
+    const H = (hour - 12) * 15; // solar-time hour angle
+    const points = [];
+    for (let decl = 23.44; decl >= -23.44; decl -= 0.5) {
+      const p = posFromHourAngle(latitude, decl, H);
+      if (p.el >= 0) points.push(p);
+    }
+    if (points.length >= 2) lines.push({ hour, points });
+  }
+  return lines;
+}
+
+// The azimuth band the sun actually occupies at this latitude across the year,
+// used to auto-frame the chart so the arcs fill the view. Returns {min,max} in
+// degrees; falls back to a sensible window if the sun circles (high latitude).
+function azimuthBand(latitude) {
+  const arcs = dayArcs(latitude, 2);
+  let min = 360;
+  let max = 0;
+  for (const arc of arcs) {
+    for (const p of arc.points) {
+      if (p.az < min) min = p.az;
+      if (p.az > max) max = p.az;
+    }
+  }
+  // Pad and clamp. If band is degenerate, show the southern half.
+  if (max - min < 30 || min >= max) return { min: 45, max: 315 };
+  return { min: Math.max(0, min - 10), max: Math.min(360, max + 10) };
+}
+
+module.exports.posFromHourAngle = posFromHourAngle;
+module.exports.dayArcs = dayArcs;
+module.exports.hourLines = hourLines;
+module.exports.azimuthBand = azimuthBand;
+
+});
+__define("access", function(module){
+// access.js — solar access + peak-sun-hour integration.
+//
+// Given a site (latitude, longitude, timezone), a chosen collector surface
+// (tilt + azimuth, or horizontal), and a horizon obstruction profile (the
+// skyline of trees / buildings / terrain the way a Solar Pathfinder dome traces
+// it), this sweeps the sun across representative days of the year and integrates
+// the clear-sky irradiance reaching the surface, separating the resource that is
+// retained from the resource lost to shading.
+//
+// The geometry (where the sun is, and whether an obstruction blocks it) is
+// exact. The irradiance magnitude is a transparent clear-sky model (Meinel beam
+// + isotropic diffuse), so the numbers represent the *geometric* solar resource
+// before local weather. This is exactly the Solar Pathfinder's domain: it
+// measures shading, not cloud cover. Weather derate is applied separately by the
+// user with a regional clear-sky factor.
+
+const {
+  DEG,
+  centuryForDay,
+  sunDeclination,
+  equationOfTime,
+  julianDay,
+  julianCentury,
+} = __require('solar');
+
+const sin = (d) => Math.sin(d * DEG);
+const cos = (d) => Math.cos(d * DEG);
+
+const SOLAR_CONSTANT = 1361; // W/m^2
+const GROUND_ALBEDO = 0.2;
+
+// Klein "recommended average day" of each month: the day whose declination is
+// closest to the monthly mean, so one representative day stands in for the month
+// with minimal bias. [month] -> day-of-month.
+const REP_DAYS = [
+  { m: 1, d: 17, name: 'Jan', days: 31 },
+  { m: 2, d: 16, name: 'Feb', days: 28 },
+  { m: 3, d: 16, name: 'Mar', days: 31 },
+  { m: 4, d: 15, name: 'Apr', days: 30 },
+  { m: 5, d: 15, name: 'May', days: 31 },
+  { m: 6, d: 11, name: 'Jun', days: 30 },
+  { m: 7, d: 17, name: 'Jul', days: 31 },
+  { m: 8, d: 16, name: 'Aug', days: 31 },
+  { m: 9, d: 15, name: 'Sep', days: 30 },
+  { m: 10, d: 15, name: 'Oct', days: 31 },
+  { m: 11, d: 14, name: 'Nov', days: 30 },
+  { m: 12, d: 10, name: 'Dec', days: 31 },
+];
+
+// ---- Horizon profile -----------------------------------------------------
+
+// A horizon profile is an array of { az, el } points (azimuth 0..360 clockwise
+// from north, elevation degrees). Interpolated linearly around the circle.
+// Empty / undefined profile means a clear horizon (el = 0 everywhere).
+function horizonAt(profile, azimuth) {
+  if (!profile || profile.length === 0) return 0;
+  const pts = [...profile].sort((a, b) => a.az - b.az);
+  const az = ((azimuth % 360) + 360) % 360;
+  // find bracketing points with wraparound
+  let lo = pts[pts.length - 1];
+  let hi = pts[0];
+  for (let i = 0; i < pts.length; i++) {
+    if (pts[i].az <= az) lo = pts[i];
+    if (pts[i].az >= az) {
+      hi = pts[i];
+      break;
+    }
+  }
+  let aLo = lo.az;
+  let aHi = hi.az;
+  if (aHi < aLo) aHi += 360; // wrap
+  let target = az;
+  if (target < aLo) target += 360;
+  const span = aHi - aLo;
+  if (span === 0) return lo.el;
+  const t = (target - aLo) / span;
+  return lo.el + t * (hi.el - lo.el);
+}
+
+// ---- Sun + surface vectors (ENU: x=east, y=north, z=up) -------------------
+
+function sunVector(elevation, azimuth) {
+  const ce = cos(elevation);
+  return {
+    x: ce * sin(azimuth),
+    y: ce * cos(azimuth),
+    z: sin(elevation),
+  };
+}
+
+// Surface normal for a plane tilted `tilt` deg from horizontal, facing azimuth
+// `surfAz` (clockwise from north). tilt 0 = horizontal facing straight up.
+function surfaceNormal(tilt, surfAz) {
+  return {
+    x: sin(tilt) * sin(surfAz),
+    y: sin(tilt) * cos(surfAz),
+    z: cos(tilt),
+  };
+}
+
+const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+
+// ---- Clear-sky irradiance ------------------------------------------------
+
+// Kasten-Young relative air mass for a geometric solar elevation (deg).
+function airMass(elevation) {
+  if (elevation <= 0) return Infinity;
+  return 1 / (sin(elevation) + 0.50572 * Math.pow(elevation + 6.07995, -1.6364));
+}
+
+// Clear-sky beam (direct normal) irradiance, W/m^2. Meinel transmittance model.
+function directNormal(elevation) {
+  if (elevation <= 0) return 0;
+  const am = airMass(elevation);
+  return SOLAR_CONSTANT * Math.pow(0.7, Math.pow(am, 0.678));
+}
+
+// Plane-of-array irradiance components for one instant.
+// Returns { beam, diffuse, ground } in W/m^2 for the chosen surface.
+function poaComponents(elevation, azimuth, tilt, surfAz) {
+  if (elevation <= 0) return { beam: 0, diffuse: 0, ground: 0 };
+  const dni = directNormal(elevation);
+  const ghiDiffuse = 0.1 * dni; // clear-sky diffuse on horizontal ~10% of DNI
+  const ghiBeam = dni * sin(elevation);
+  const ghi = ghiBeam + ghiDiffuse;
+
+  const cosInc = Math.max(0, dot(sunVector(elevation, azimuth), surfaceNormal(tilt, surfAz)));
+  const beam = dni * cosInc;
+  const diffuse = ghiDiffuse * (1 + cos(tilt)) / 2; // isotropic sky
+  const ground = GROUND_ALBEDO * ghi * (1 - cos(tilt)) / 2;
+  return { beam, diffuse, ground };
+}
+
+// ---- Day + year integration ----------------------------------------------
+
+// Integrate one representative day. Returns kWh/m^2 (= peak sun hours) for the
+// clear case (no user obstruction) and the actual case (beam removed whenever
+// the sun sits behind the horizon profile). Also returns direct-beam sun hours.
+function analyzeDay(opts) {
+  const {
+    latitude,
+    longitude,
+    tzHours,
+    tilt = 0,
+    surfAz = 180,
+    profile = [],
+    year = 2025,
+    month,
+    day,
+    stepMin = 5,
+  } = opts;
+
+  const jd0 = julianDay(year, month, day, 0); // 0h UTC of that calendar day
+  let pshClear = 0;
+  let pshActual = 0;
+  let beamHoursClear = 0;
+  let beamHoursActual = 0;
+  const dtHours = stepMin / 60;
+
+  for (let minutes = 0; minutes <= 1440; minutes += stepMin) {
+    const pos = sunPosGeom(jd0, latitude, longitude, tzHours, minutes);
+    if (pos.elevation <= 0) continue; // sun below true horizon
+
+    const c = poaComponents(pos.elevation, pos.azimuth, tilt, surfAz);
+    const clearPOA = c.beam + c.diffuse + c.ground;
+
+    const blocked = pos.elevation < horizonAt(profile, pos.azimuth);
+    const actualPOA = blocked ? c.diffuse + c.ground : clearPOA;
+
+    pshClear += clearPOA * dtHours;
+    pshActual += actualPOA * dtHours;
+    if (c.beam > 0) {
+      beamHoursClear += dtHours;
+      if (!blocked) beamHoursActual += dtHours;
+    }
+  }
+  return {
+    pshClear: pshClear / 1000,
+    pshActual: pshActual / 1000,
+    beamHoursClear,
+    beamHoursActual,
+  };
+}
+
+// Lightweight geometric sun position (no refraction) for the integration loop.
+// Mirrors solar.js sunPosition but inlined here so the hot loop avoids the
+// optional refraction branch and stays fast for live drag recompute.
+function sunPosGeom(jd0hUTC, latitude, longitude, tzHours, minutesLocal) {
+  const jd = jd0hUTC + (minutesLocal - tzHours * 60) / 1440;
+  const T = julianCentury(jd);
+  const decl = sunDeclination(T);
+  const eqTime = equationOfTime(T);
+  const tst = (((minutesLocal + eqTime + 4 * longitude - 60 * tzHours) % 1440) + 1440) % 1440;
+  let H = tst / 4 - 180;
+  if (H < -180) H += 360;
+  const cosZ = sin(latitude) * sin(decl) + cos(latitude) * cos(decl) * cos(H);
+  const z = Math.acos(Math.min(1, Math.max(-1, cosZ))) / DEG;
+  const elevation = 90 - z;
+  let azimuth;
+  const denom = cos(latitude) * sin(z);
+  if (Math.abs(denom) > 1e-9) {
+    const a = Math.acos(Math.min(1, Math.max(-1, (sin(latitude) * cos(z) - sin(decl)) / denom))) / DEG;
+    azimuth = H > 0 ? (a + 180) % 360 : (540 - a) % 360;
+  } else {
+    azimuth = latitude > 0 ? 180 : 0;
+  }
+  return { elevation, azimuth };
+}
+
+// Full-year analysis over the 12 representative days. Returns annual totals and
+// per-month breakdown. PSH values are daily averages (kWh/m^2/day).
+function analyzeYear(opts) {
+  const months = [];
+  let annClearWeighted = 0;
+  let annActualWeighted = 0;
+  let totalDays = 0;
+
+  for (const rd of REP_DAYS) {
+    const day = analyzeDay({ ...opts, month: rd.m, day: rd.d });
+    const accessPct = day.pshClear > 0 ? (day.pshActual / day.pshClear) * 100 : 0;
+    months.push({
+      name: rd.name,
+      pshClear: day.pshClear,
+      pshActual: day.pshActual,
+      accessPct,
+      beamHoursClear: day.beamHoursClear,
+      beamHoursActual: day.beamHoursActual,
+      days: rd.days,
+    });
+    annClearWeighted += day.pshClear * rd.days;
+    annActualWeighted += day.pshActual * rd.days;
+    totalDays += rd.days;
+  }
+
+  const annualPshClear = annClearWeighted / totalDays;
+  const annualPshActual = annActualWeighted / totalDays;
+  const annualAccess = annualPshClear > 0 ? (annualPshActual / annualPshClear) * 100 : 0;
+
+  const sorted = [...months].sort((a, b) => a.pshActual - b.pshActual);
+  return {
+    annualPshClear,
+    annualPshActual,
+    annualAccess,
+    annualLossPct: 100 - annualAccess,
+    months,
+    worstMonth: sorted[0],
+    bestMonth: sorted[sorted.length - 1],
+  };
+}
+
+// Translate an annual PSH-actual into a recommended array size for a target
+// daily energy need (Wh/day), applying a system derate. Pure helper for the
+// off-grid sizing readout.
+function recommendArrayWatts(dailyWh, pshActual, derate = 0.75) {
+  if (pshActual <= 0) return Infinity;
+  return dailyWh / (pshActual * derate);
+}
+
+module.exports.SOLAR_CONSTANT = SOLAR_CONSTANT;
+module.exports.GROUND_ALBEDO = GROUND_ALBEDO;
+module.exports.REP_DAYS = REP_DAYS;
+module.exports.horizonAt = horizonAt;
+module.exports.sunVector = sunVector;
+module.exports.surfaceNormal = surfaceNormal;
+module.exports.airMass = airMass;
+module.exports.directNormal = directNormal;
+module.exports.poaComponents = poaComponents;
+module.exports.analyzeDay = analyzeDay;
+module.exports.analyzeYear = analyzeYear;
+module.exports.recommendArrayWatts = recommendArrayWatts;
+
+});
+__define("license", function(module){
+// license.js — offline, self-validating Pro keys. No server, no account.
+//
+// A key looks like SUNSIGHT-XXXX-XXXX-YYYY where the first two payload blocks are
+// random Crockford base32 and the final block is an FNV-1a checksum of the
+// prefix + payload. Any key minted by the same function validates locally, so
+// the app can gate Pro features fully offline.
+//
+// Crockford gotcha: the prefix "SUNSIGHT" contains an I, which normalizes to 1
+// (and O->0, L->1) under Crockford rules. We compare normalized-to-normalized
+// and accept the common O/0 and I/L/1 typo confusions when a buyer types a key.
+
+const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // Crockford base32 (no I L O U)
+const PREFIX = 'SUNSIGHT';
+
+// Normalize: uppercase, strip hyphens/spaces, map ambiguous chars.
+function normalize(s) {
+  return String(s)
+    .toUpperCase()
+    .replace(/[\s-]+/g, '')
+    .replace(/O/g, '0')
+    .replace(/[IL]/g, '1')
+    .replace(/U/g, 'V');
+}
+
+function fnv1a(str) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h >>> 0;
+}
+
+function toBase32(num, len) {
+  let out = '';
+  let n = num >>> 0;
+  for (let i = 0; i < len; i++) {
+    out = ALPHABET[n & 31] + out;
+    n = Math.floor(n / 32);
+  }
+  return out;
+}
+
+// Checksum block (4 chars) derived from normalized prefix + two payload blocks.
+function checksumBlock(payloadNorm) {
+  const h = fnv1a(normalize(PREFIX) + payloadNorm);
+  return toBase32(h, 4);
+}
+
+// Validate a key string. Returns true if the checksum matches.
+function validateKey(key) {
+  const norm = normalize(key);
+  const pfx = normalize(PREFIX);
+  if (!norm.startsWith(pfx)) return false;
+  const body = norm.slice(pfx.length);
+  if (body.length !== 12) return false; // 3 blocks x 4 chars
+  const payload = body.slice(0, 8);
+  const check = body.slice(8, 12);
+  return checksumBlock(payload) === normalize(check);
+}
+
+// Mint a key from a numeric seed (deterministic, for pre-generating a batch).
+function mintKey(seed) {
+  const a = toBase32(fnv1a('a' + seed), 4);
+  const b = toBase32(fnv1a('b' + seed), 4);
+  const payload = a + b;
+  const check = checksumBlock(payload);
+  return `${PREFIX}-${a}-${b}-${check}`;
+}
+
+module.exports.normalize = normalize;
+module.exports.validateKey = validateKey;
+module.exports.mintKey = mintKey;
+
+});
+__define("report", function(module){
+// report.js — Pro report export. Turns an analyzeYear() result + site context
+// into a plain-text site assessment a DIY installer can paste into a build log
+// or hand to a client. Pure, no DOM, shared Node + browser.
+
+function bar(pct, width = 20) {
+  const filled = Math.round((pct / 100) * width);
+  return '#'.repeat(Math.max(0, filled)) + '.'.repeat(Math.max(0, width - filled));
+}
+
+function fmt(n, d = 2) {
+  return Number(n).toFixed(d);
+}
+
+function buildReport(result, ctx) {
+  const {
+    locationName = 'Unnamed site',
+    latitude,
+    longitude,
+    tilt,
+    surfAz,
+    dailyWh,
+    derate = 0.75,
+    profile = [],
+  } = ctx;
+
+  const surfDesc = tilt === 0 ? 'horizontal (flat)' : `${fmt(tilt, 0)} deg tilt facing ${azName(surfAz)}`;
+  const lines = [];
+  lines.push('SUNSIGHT SOLAR ACCESS REPORT');
+  lines.push('============================');
+  lines.push('');
+  lines.push(`Site:        ${locationName}`);
+  lines.push(`Coordinates: ${fmt(latitude, 4)}, ${fmt(longitude, 4)}`);
+  lines.push(`Collector:   ${surfDesc}`);
+  lines.push(`Obstructions traced: ${profile.length} horizon points`);
+  lines.push('');
+  lines.push('ANNUAL SUMMARY');
+  lines.push('--------------');
+  lines.push(`Solar access (resource retained after shading): ${fmt(result.annualAccess, 1)}%`);
+  lines.push(`Shading loss:                                   ${fmt(result.annualLossPct, 1)}%`);
+  lines.push(`Clear-sky resource:        ${fmt(result.annualPshClear, 2)} peak sun hours/day`);
+  lines.push(`After your obstructions:   ${fmt(result.annualPshActual, 2)} peak sun hours/day`);
+  lines.push('');
+
+  if (dailyWh && dailyWh > 0) {
+    const watts = dailyWh / (result.annualPshActual * derate);
+    const wattsClear = dailyWh / (result.annualPshClear * derate);
+    lines.push('OFF-GRID SIZING');
+    lines.push('---------------');
+    lines.push(`Target load: ${fmt(dailyWh, 0)} Wh/day   System derate: ${fmt(derate * 100, 0)}%`);
+    lines.push(`Array needed at this shaded site: ${Math.ceil(watts)} W`);
+    lines.push(`Array needed if unshaded:         ${Math.ceil(wattsClear)} W`);
+    lines.push(`Shading penalty: +${Math.ceil(watts - wattsClear)} W of extra panel to cover the same load`);
+    lines.push('');
+  }
+
+  lines.push('MONTH-BY-MONTH (peak sun hours/day, and access %)');
+  lines.push('-------------------------------------------------');
+  lines.push('Mon  Clear  Actual  Access  Retained');
+  for (const mo of result.months) {
+    lines.push(
+      `${mo.name}  ${fmt(mo.pshClear, 2).padStart(5)}  ${fmt(mo.pshActual, 2).padStart(6)}  ` +
+      `${fmt(mo.accessPct, 0).padStart(5)}%  ${bar(mo.accessPct)}`
+    );
+  }
+  lines.push('');
+  lines.push(`Best month:  ${result.bestMonth.name} (${fmt(result.bestMonth.pshActual, 2)} PSH)`);
+  lines.push(`Worst month: ${result.worstMonth.name} (${fmt(result.worstMonth.pshActual, 2)} PSH)`);
+  lines.push('');
+  lines.push('Worst month drives off-grid sizing for year-round loads. Size the');
+  lines.push('array to the worst usable month, not the annual average, if you need');
+  lines.push('power every day of the year.');
+  lines.push('');
+  lines.push('Note: figures are clear-sky geometric estimates. They isolate the');
+  lines.push('shading from your traced obstructions. Apply a local weather/cloud');
+  lines.push('factor (regional clear-sky fraction) for delivered energy.');
+  lines.push('');
+  lines.push('Generated by SunSight - https://android-tipster.github.io/sunsight/');
+  return lines.join('\n');
+}
+
+function azName(az) {
+  const names = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+  return names[Math.round(((az % 360) / 45)) % 8];
+}
+
+module.exports.buildReport = buildReport;
+
+});
+__define("app", function(module){
+// app.js — SunSight interactive instrument. Builds the sun-path chart, lets the
+// user trace a horizon, solves solar access live, and gates Pro features.
+
+const { horizonAt, analyzeYear } = __require('access');
+const { dayArcs, hourLines, azimuthBand } = __require('sunchart');
+const { validateKey } = __require('license');
+const { buildReport } = __require('report');
+
+// Update this to the live listing URL once the product is listed.
+const BUY_URL = 'https://payhip.com/AIOperator';
+const FREE_POINT_CAP = 8;
+const SVGNS = 'http://www.w3.org/2000/svg';
+
+const PLACES = [
+  { name: 'Denver, CO', lat: 39.74, lon: -104.99, tz: -7 },
+  { name: 'Phoenix, AZ', lat: 33.45, lon: -112.07, tz: -7 },
+  { name: 'Seattle, WA', lat: 47.61, lon: -122.33, tz: -8 },
+  { name: 'Austin, TX', lat: 30.27, lon: -97.74, tz: -6 },
+  { name: 'Miami, FL', lat: 25.76, lon: -80.19, tz: -5 },
+  { name: 'New York, NY', lat: 40.71, lon: -74.0, tz: -5 },
+  { name: 'London, UK', lat: 51.51, lon: -0.13, tz: 0 },
+  { name: 'Berlin, DE', lat: 52.52, lon: 13.4, tz: 1 },
+  { name: 'Sydney, AU', lat: -33.87, lon: 151.21, tz: 10 },
+  { name: 'Cape Town, ZA', lat: -33.92, lon: 18.42, tz: 2 },
+];
+
+const OBSTACLES = [
+  { label: 'Tall tree (S)', pts: [{ az: 160, el: 0 }, { az: 175, el: 32 }, { az: 190, el: 0 }] },
+  { label: 'House (SW)', pts: [{ az: 205, el: 0 }, { az: 215, el: 22 }, { az: 245, el: 22 }, { az: 255, el: 0 }] },
+  { label: 'Hill ridge (SE)', pts: [{ az: 110, el: 0 }, { az: 135, el: 14 }, { az: 165, el: 12 }, { az: 190, el: 0 }] },
+  { label: 'Fence (low, all S)', pts: [{ az: 90, el: 6 }, { az: 180, el: 8 }, { az: 270, el: 6 }] },
+];
+
+const EXAMPLE = [
+  { az: 95, el: 8 }, { az: 120, el: 18 }, { az: 140, el: 30 }, { az: 158, el: 12 },
+  { az: 185, el: 6 }, { az: 215, el: 24 }, { az: 245, el: 28 }, { az: 268, el: 10 },
+];
+
+const state = {
+  lat: 39.74, lon: -104.99, tz: -7,
+  tilt: 0, surfAz: 180,
+  dailyWh: 1500, derate: 75,
+  profile: [],
+  pro: localStorage.getItem('sunsight_pro') === '1',
+};
+
+// chart geometry
+const VB = { w: 720, h: 460 };
+const M = { l: 44, r: 14, t: 16, b: 30 };
+const PX = { x0: M.l, x1: VB.w - M.r, y0: M.t, y1: VB.h - M.b };
+let band = { min: 45, max: 315 };
+
+const $ = (id) => document.getElementById(id);
+let chart, ringEl;
+
+function azToX(az) { return PX.x0 + ((az - band.min) / (band.max - band.min)) * (PX.x1 - PX.x0); }
+function elToY(el) { return PX.y1 - (el / 90) * (PX.y1 - PX.y0); }
+function xToAz(x) { return band.min + ((x - PX.x0) / (PX.x1 - PX.x0)) * (band.max - band.min); }
+function yToEl(y) { return Math.max(0, Math.min(90, ((PX.y1 - y) / (PX.y1 - PX.y0)) * 90)); }
+
+function el(tag, attrs, parent) {
+  const n = document.createElementNS(SVGNS, tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(n);
+  return n;
+}
+
+// ---- rendering -----------------------------------------------------------
+
+function renderChart() {
+  chart.innerHTML = '';
+  band = azimuthBand(state.lat);
+
+  // background
+  el('rect', { x: PX.x0, y: PX.y0, width: PX.x1 - PX.x0, height: PX.y1 - PX.y0, fill: '#0e1626', rx: 6 }, chart);
+
+  // elevation gridlines + labels
+  for (let e = 0; e <= 90; e += 15) {
+    const y = elToY(e);
+    el('line', { x1: PX.x0, y1: y, x2: PX.x1, y2: y, stroke: '#1d2840', 'stroke-width': 1 }, chart);
+    const t = el('text', { x: PX.x0 - 6, y: y + 4, fill: '#6f80a3', 'font-size': 10, 'text-anchor': 'end' }, chart);
+    t.textContent = e + '°';
+  }
+  // azimuth gridlines + compass labels
+  const compass = [{ a: 0, l: 'N' }, { a: 45, l: 'NE' }, { a: 90, l: 'E' }, { a: 135, l: 'SE' }, { a: 180, l: 'S' }, { a: 225, l: 'SW' }, { a: 270, l: 'W' }, { a: 315, l: 'NW' }, { a: 360, l: 'N' }];
+  for (const c of compass) {
+    if (c.a < band.min - 1 || c.a > band.max + 1) continue;
+    const x = azToX(c.a);
+    el('line', { x1: x, y1: PX.y0, x2: x, y2: PX.y1, stroke: '#1d2840', 'stroke-width': 1 }, chart);
+    const t = el('text', { x, y: PX.y1 + 16, fill: '#8597ba', 'font-size': 11, 'text-anchor': 'middle' }, chart);
+    t.textContent = c.l;
+  }
+
+  // hour lines (faint)
+  for (const hl of hourLines(state.lat)) {
+    const d = polyline(hl.points);
+    if (d) el('path', { d, fill: 'none', stroke: '#2b3a59', 'stroke-width': 1, 'stroke-dasharray': '2 3' }, chart);
+    // hour number near the top of each line
+    const top = hl.points.reduce((a, b) => (b.el > a.el ? b : a), hl.points[0]);
+    if (top.az >= band.min && top.az <= band.max && top.el > 2) {
+      const t = el('text', { x: azToX(top.az), y: elToY(top.el) - 3, fill: '#54648a', 'font-size': 9, 'text-anchor': 'middle' }, chart);
+      t.textContent = labelHour(hl.hour);
+    }
+  }
+
+  // day arcs (key arcs get a sky-blue underlay; segments coloured by blocked)
+  for (const arc of dayArcs(state.lat, 1)) {
+    if (arc.key) {
+      const d = polyline(arc.points);
+      if (d) el('path', { d, fill: 'none', stroke: 'rgba(42,125,225,.55)', 'stroke-width': 4.5, 'stroke-linecap': 'round' }, chart);
+    }
+    drawSegmentedArc(arc.points, arc.key ? 2 : 1.4);
+    // label key arcs at their left end
+    if (arc.key && arc.points.length) {
+      const p = arc.points.find((q) => q.az >= band.min) || arc.points[0];
+      const t = el('text', { x: azToX(p.az) + 4, y: elToY(p.el) - 4, fill: '#7fa8e0', 'font-size': 10 }, chart);
+      t.textContent = arc.label;
+    }
+  }
+
+  // horizon obstruction mass
+  drawHorizon();
+
+  // editable handles
+  state.profile.forEach((p, i) => {
+    if (p.az < band.min || p.az > band.max) return;
+    const c = el('circle', {
+      cx: azToX(p.az), cy: elToY(p.el), r: 6,
+      fill: '#ffb02e', stroke: '#1a1206', 'stroke-width': 1.5,
+      'data-idx': i, style: 'cursor:grab',
+    }, chart);
+    c.addEventListener('dblclick', (ev) => { ev.preventDefault(); removePoint(i); });
+  });
+}
+
+function drawSegmentedArc(points, width) {
+  let seg = [];
+  let segBlocked = null;
+  const flush = () => {
+    if (seg.length >= 2) {
+      const d = polyline(seg);
+      el('path', { d, fill: 'none', stroke: segBlocked ? '#f87171' : '#ffd34d', 'stroke-width': width, 'stroke-linecap': 'round' }, chart);
+    }
+    seg = seg.length ? [seg[seg.length - 1]] : [];
+  };
+  for (const p of points) {
+    const blocked = p.el < horizonAt(state.profile, p.az);
+    if (segBlocked === null) segBlocked = blocked;
+    if (blocked !== segBlocked) { flush(); segBlocked = blocked; }
+    seg.push(p);
+  }
+  flush();
+}
+
+function drawHorizon() {
+  const pts = [];
+  const steps = 120;
+  for (let i = 0; i <= steps; i++) {
+    const az = band.min + (i / steps) * (band.max - band.min);
+    pts.push({ x: azToX(az), y: elToY(horizonAt(state.profile, az)) });
+  }
+  let d = `M ${PX.x0} ${PX.y1} `;
+  for (const p of pts) d += `L ${p.x.toFixed(1)} ${p.y.toFixed(1)} `;
+  d += `L ${PX.x1} ${PX.y1} Z`;
+  el('path', { d, fill: 'rgba(51,65,94,.82)', stroke: 'none' }, chart);
+  // crisp horizon edge
+  let edge = '';
+  pts.forEach((p, i) => { edge += (i ? 'L' : 'M') + ` ${p.x.toFixed(1)} ${p.y.toFixed(1)} `; });
+  el('path', { d: edge, fill: 'none', stroke: '#5a6c93', 'stroke-width': 1.5 }, chart);
+}
+
+function polyline(points) {
+  let d = '';
+  let started = false;
+  for (const p of points) {
+    if (p.az < band.min || p.az > band.max) { started = false; continue; }
+    d += (started ? 'L' : 'M') + ` ${azToX(p.az).toFixed(1)} ${elToY(p.el).toFixed(1)} `;
+    started = true;
+  }
+  return d.trim() ? d : null;
+}
+
+function labelHour(h) {
+  if (h === 12) return '12';
+  return h < 12 ? h + 'a' : (h - 12) + 'p';
+}
+
+// ---- solve + results -----------------------------------------------------
+
+let rafPending = false;
+function solveSoon() {
+  if (rafPending) return;
+  rafPending = true;
+  requestAnimationFrame(() => { rafPending = false; solve(); });
+}
+
+function solve() {
+  const opts = {
+    latitude: state.lat, longitude: state.lon, tzHours: state.tz,
+    tilt: state.tilt, surfAz: state.surfAz, profile: state.profile, stepMin: 5,
+  };
+  const r = analyzeYear(opts);
+  renderResults(r);
+  return r;
+}
+
+function renderResults(r) {
+  $('accessBig').textContent = r.annualAccess.toFixed(1) + '%';
+  $('pshClear').textContent = r.annualPshClear.toFixed(2) + ' PSH/day';
+  $('pshActual').textContent = r.annualPshActual.toFixed(2) + ' PSH/day';
+  $('bestMo').textContent = `${r.bestMonth.name} · ${r.bestMonth.pshActual.toFixed(2)}`;
+  $('worstMo').textContent = `${r.worstMonth.name} · ${r.worstMonth.pshActual.toFixed(2)}`;
+  drawRing(r.annualAccess);
+
+  const bars = $('monthBars');
+  bars.innerHTML = '';
+  for (const mo of r.months) {
+    const d = document.createElement('div');
+    d.className = 'mb';
+    d.style.height = Math.max(2, mo.accessPct) + '%';
+    d.style.background = mo.accessPct > 80 ? 'var(--good)' : mo.accessPct > 55 ? 'var(--warn)' : 'var(--bad)';
+    d.title = `${mo.name}: ${mo.accessPct.toFixed(0)}% access · ${mo.pshActual.toFixed(2)} PSH`;
+    const s = document.createElement('span');
+    s.textContent = mo.name[0];
+    d.appendChild(s);
+    bars.appendChild(d);
+  }
+
+  renderSizing(r);
+  renderReport(r);
+}
+
+function drawRing(pct) {
+  ringEl.innerHTML = '';
+  const cx = 46, cy = 46, rad = 38, C = 2 * Math.PI * rad;
+  el('circle', { cx, cy, r: rad, fill: 'none', stroke: '#22304c', 'stroke-width': 9 }, ringEl);
+  const col = pct > 80 ? '#36d399' : pct > 55 ? '#f5a524' : '#f87171';
+  el('circle', {
+    cx, cy, r: rad, fill: 'none', stroke: col, 'stroke-width': 9, 'stroke-linecap': 'round',
+    'stroke-dasharray': `${(pct / 100) * C} ${C}`, transform: `rotate(-90 ${cx} ${cy})`,
+  }, ringEl);
+}
+
+function renderSizing(r) {
+  const out = $('sizingOut');
+  if (!state.pro) {
+    out.className = 'lockmsg';
+    out.textContent = 'Unlock Pro to size the array against your shaded, worst-month sun hours.';
+    return;
+  }
+  const derate = state.derate / 100;
+  const wAnnual = state.dailyWh / (r.annualPshActual * derate);
+  const wWorst = state.dailyWh / (Math.max(0.01, r.worstMonth.pshActual) * derate);
+  const wClear = state.dailyWh / (r.annualPshClear * derate);
+  out.className = '';
+  out.innerHTML =
+    `<div class="stat"><span>Array (year-round, worst month)</span><b>${Math.ceil(wWorst)} W</b></div>` +
+    `<div class="stat"><span>Array (annual average)</span><b>${Math.ceil(wAnnual)} W</b></div>` +
+    `<div class="stat"><span>If site were unshaded</span><b>${Math.ceil(wClear)} W</b></div>` +
+    `<div class="stat"><span>Shading penalty</span><b>+${Math.ceil(wAnnual - wClear)} W</b></div>` +
+    `<div class="note">Year-round off-grid loads should be sized to the worst usable month (${r.worstMonth.name}). The annual figure under-sizes for winter.</div>`;
+}
+
+let lastResult = null;
+function renderReport(r) {
+  lastResult = r;
+  const area = $('reportArea');
+  if (!state.pro) {
+    area.innerHTML = '<div class="lockmsg">Unlock Pro to a full month-by-month assessment (.txt) you can drop into a build log or hand a client, plus save/reopen sites.</div>';
+    return;
+  }
+  area.innerHTML =
+    '<button class="act primary" id="dlReport">Download report (.txt)</button>' +
+    '<div class="row"><button class="act" id="saveSite">Save site</button>' +
+    '<button class="act" id="loadSite">Open site</button></div>' +
+    '<input id="siteFile" type="file" accept=".sunsite,.json" style="display:none">';
+  $('dlReport').onclick = downloadReport;
+  $('saveSite').onclick = saveSite;
+  $('loadSite').onclick = () => $('siteFile').click();
+  $('siteFile').onchange = loadSite;
+}
+
+function reportContext() {
+  return {
+    locationName: $('preset').value || `${state.lat.toFixed(3)}, ${state.lon.toFixed(3)}`,
+    latitude: state.lat, longitude: state.lon, tilt: state.tilt, surfAz: state.surfAz,
+    dailyWh: state.dailyWh, derate: state.derate / 100, profile: state.profile,
+  };
+}
+
+function downloadReport() {
+  const text = buildReport(lastResult || solve(), reportContext());
+  downloadBlob(text, 'sunsight-report.txt', 'text/plain');
+}
+
+function saveSite() {
+  const data = JSON.stringify({ v: 1, lat: state.lat, lon: state.lon, tz: state.tz, tilt: state.tilt, surfAz: state.surfAz, dailyWh: state.dailyWh, derate: state.derate, profile: state.profile }, null, 2);
+  downloadBlob(data, 'site.sunsite', 'application/json');
+}
+
+function loadSite(ev) {
+  const f = ev.target.files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const d = JSON.parse(reader.result);
+      Object.assign(state, { lat: d.lat, lon: d.lon, tz: d.tz, tilt: d.tilt, surfAz: d.surfAz, dailyWh: d.dailyWh, derate: d.derate, profile: d.profile || [] });
+      syncInputs();
+      renderChart(); solve(); updatePtCount();
+    } catch (e) { alert('Could not read that site file.'); }
+  };
+  reader.readAsText(f);
+}
+
+function downloadBlob(content, name, type) {
+  const blob = new Blob([content], { type });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// ---- horizon editing -----------------------------------------------------
+
+let drag = { idx: -1, moved: false, downX: 0, downY: 0, addAt: null };
+
+function svgPoint(ev) {
+  const rect = chart.getBoundingClientRect();
+  const x = ((ev.clientX - rect.left) / rect.width) * VB.w;
+  const y = ((ev.clientY - rect.top) / rect.height) * VB.h;
+  return { x, y };
+}
+
+function onPointerDown(ev) {
+  const idx = ev.target && ev.target.getAttribute ? ev.target.getAttribute('data-idx') : null;
+  const p = svgPoint(ev);
+  drag.downX = p.x; drag.downY = p.y; drag.moved = false;
+  if (idx !== null && idx !== undefined) {
+    drag.idx = parseInt(idx, 10);
+    drag.addAt = null;
+    chart.setPointerCapture(ev.pointerId);
+  } else {
+    drag.idx = -1;
+    // only allow add inside the plot area
+    drag.addAt = (p.x >= PX.x0 && p.x <= PX.x1 && p.y >= PX.y0 && p.y <= PX.y1) ? p : null;
+  }
+}
+
+function onPointerMove(ev) {
+  if (drag.idx < 0) return;
+  const p = svgPoint(ev);
+  if (Math.abs(p.x - drag.downX) > 2 || Math.abs(p.y - drag.downY) > 2) drag.moved = true;
+  const az = Math.max(band.min, Math.min(band.max, xToAz(p.x)));
+  const e = yToEl(p.y);
+  state.profile[drag.idx] = { az, el: e };
+  renderChart(); solveSoon();
+}
+
+function onPointerUp(ev) {
+  if (drag.idx >= 0) {
+    drag.idx = -1;
+    solve();
+    return;
+  }
+  if (drag.addAt && !drag.moved) {
+    addPoint(xToAz(drag.addAt.x), yToEl(drag.addAt.y));
+  }
+  drag.addAt = null;
+}
+
+function addPoint(az, e) {
+  if (!state.pro && state.profile.length >= FREE_POINT_CAP) {
+    flashCap();
+    openModal();
+    return;
+  }
+  state.profile.push({ az, el: e });
+  renderChart(); solve(); updatePtCount();
+}
+
+function removePoint(i) {
+  state.profile.splice(i, 1);
+  renderChart(); solve(); updatePtCount();
+}
+
+function updatePtCount() {
+  const cap = state.pro ? '∞' : FREE_POINT_CAP;
+  $('ptCount').textContent = `${state.profile.length} horizon point${state.profile.length === 1 ? '' : 's'} (limit ${cap}). Click the chart to add, drag to move, double-click to remove.`;
+}
+
+function flashCap() {
+  const n = $('ptCount');
+  n.style.color = 'var(--bad)';
+  n.textContent = `Free version caps the horizon at ${FREE_POINT_CAP} points. Unlock Pro for unlimited detail.`;
+  setTimeout(() => { n.style.color = ''; updatePtCount(); }, 2200);
+}
+
+// ---- inputs / wiring -----------------------------------------------------
+
+function syncInputs() {
+  $('lat').value = state.lat;
+  $('lon').value = state.lon;
+  $('tz').value = state.tz;
+  $('tilt').value = state.tilt; $('tiltO').textContent = state.tilt + '°';
+  $('surfAz').value = state.surfAz;
+  $('dailyWh').value = state.dailyWh;
+  $('derate').value = state.derate; $('derateO').textContent = state.derate + '%';
+}
+
+function wire() {
+  // presets
+  const sel = $('preset');
+  sel.innerHTML = '<option value="">Custom location</option>' + PLACES.map((p) => `<option>${p.name}</option>`).join('');
+  sel.onchange = () => {
+    const p = PLACES.find((q) => q.name === sel.value);
+    if (p) { state.lat = p.lat; state.lon = p.lon; state.tz = p.tz; syncInputs(); renderChart(); solve(); }
+  };
+
+  $('lat').oninput = () => { state.lat = clampNum($('lat').value, -66, 66, state.lat); renderChart(); solveSoon(); };
+  $('lon').oninput = () => { state.lon = clampNum($('lon').value, -180, 180, state.lon); solveSoon(); };
+  $('tz').oninput = () => { state.tz = clampNum($('tz').value, -12, 14, state.tz); solveSoon(); };
+  $('tilt').oninput = () => { state.tilt = +$('tilt').value; $('tiltO').textContent = state.tilt + '°'; solveSoon(); };
+  $('surfAz').onchange = () => { state.surfAz = +$('surfAz').value; solve(); };
+  $('dailyWh').oninput = () => { state.dailyWh = Math.max(0, +$('dailyWh').value || 0); if (state.pro) solveSoon(); };
+  $('derate').oninput = () => { state.derate = +$('derate').value; $('derateO').textContent = state.derate + '%'; if (state.pro) solveSoon(); };
+
+  $('geoBtn').onclick = () => {
+    if (!navigator.geolocation) return alert('Geolocation not available in this browser.');
+    navigator.geolocation.getCurrentPosition((pos) => {
+      state.lat = +pos.coords.latitude.toFixed(3);
+      state.lon = +pos.coords.longitude.toFixed(3);
+      state.tz = -new Date().getTimezoneOffset() / 60;
+      $('preset').value = '';
+      syncInputs(); renderChart(); solve();
+    }, () => alert('Could not get your location.'));
+  };
+
+  // obstacle presets
+  const op = $('obstaclePresets');
+  op.innerHTML = '';
+  OBSTACLES.forEach((o) => {
+    const b = document.createElement('span');
+    b.className = 'chip'; b.textContent = o.label;
+    b.onclick = () => addObstacle(o.pts);
+    op.appendChild(b);
+  });
+  $('clearBtn').onclick = () => { state.profile = []; renderChart(); solve(); updatePtCount(); };
+  $('exampleBtn').onclick = () => { state.profile = EXAMPLE.map((p) => ({ ...p })); if (!state.pro) state.profile = state.profile.slice(0, FREE_POINT_CAP); renderChart(); solve(); updatePtCount(); };
+
+  // chart pointer events
+  chart.addEventListener('pointerdown', onPointerDown);
+  chart.addEventListener('pointermove', onPointerMove);
+  chart.addEventListener('pointerup', onPointerUp);
+
+  // modal / pro
+  $('proBadge').onclick = openModal;
+  $('modalX').onclick = closeModal;
+  $('modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(); });
+  $('unlockBtn').onclick = tryUnlock;
+  $('buyLink').href = BUY_URL;
+  $('buyFooter').innerHTML = `<a href="${BUY_URL}" target="_blank" rel="noopener">Get SunSight Pro · $19</a>`;
+  $('keyInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') tryUnlock(); });
+
+  applyProUI();
+}
+
+function addObstacle(pts) {
+  const room = state.pro ? Infinity : FREE_POINT_CAP - state.profile.length;
+  if (room <= 0) { flashCap(); openModal(); return; }
+  const add = state.pro ? pts : pts.slice(0, room);
+  state.profile.push(...add.map((p) => ({ ...p })));
+  renderChart(); solve(); updatePtCount();
+}
+
+function clampNum(v, lo, hi, fallback) {
+  const n = parseFloat(v);
+  if (isNaN(n)) return fallback;
+  return Math.max(lo, Math.min(hi, n));
+}
+
+function openModal() { $('modal').classList.add('show'); $('keyInput').focus(); }
+function closeModal() { $('modal').classList.remove('show'); }
+
+function tryUnlock() {
+  const k = $('keyInput').value.trim();
+  if (validateKey(k)) {
+    state.pro = true;
+    localStorage.setItem('sunsight_pro', '1');
+    $('keyErr').textContent = '';
+    closeModal(); applyProUI(); solve();
+  } else {
+    $('keyErr').textContent = 'That key is not valid. Check for typos, or grab a key below.';
+  }
+}
+
+function applyProUI() {
+  const badge = $('proBadge');
+  if (state.pro) {
+    badge.textContent = '★ Pro unlocked';
+    badge.classList.add('pro');
+    $('sizeLock').style.display = 'none';
+    $('reportLock').style.display = 'none';
+  } else {
+    badge.textContent = 'Free version · Unlock Pro';
+    badge.classList.remove('pro');
+  }
+  updatePtCount();
+}
+
+function init() {
+  chart = $('chart');
+  ringEl = $('ring');
+  syncInputs();
+  wire();
+  renderChart();
+  solve();
+  updatePtCount();
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+else init();
+
+
+
+});
+__require('app');
+})();
+</script>
+</body>
+</html>
